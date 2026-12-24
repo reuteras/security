@@ -3,12 +3,12 @@
 | Field             | Value                                                                                      |
 |-------------------|--------------------------------------------------------------------------------------------|
 | Source            | [oss-security, 2026-12-24][advisory], by Charlie Schaezlein on behalf of Google Security   |
-| Report written    | 2026-12-24                                                                                 |
+| Report written    | 2026-12-24, corrected the same day (see [Corrections](#corrections))                       |
 | CVE               | None found on 2026-12-24 ([Debian security tracker][sectracker])                           |
 | Affected versions | Debian `anacron` 2.3-46 to 2.3-53, and distributions that ship them                        |
 | Fixed version     | 2.3-53.1 ([changelog][changelog])                                                          |
 | Impact            | Local privilege escalation to root                                                         |
-| My systems        | Servers not affected, one VM not yet verified                                              |
+| My systems        | No affected system known, see [My systems](#my-systems)                                    |
 | Tracking          | [Issue #1](https://github.com/reuteras/security/issues/1)                                  |
 
 ## Summary
@@ -31,7 +31,7 @@ dpkg-query -W anacron
 | Result                          | Action                                                                  |
 |---------------------------------|-------------------------------------------------------------------------|
 | Not installed, or before 2.3-46 | Nothing                                                                 |
-| 2.3-46 to 2.3-53                | Upgrade to 2.3-53.1 or later, or remove it with `apt purge anacron`     |
+| 2.3-46 to 2.3-53                | Upgrade to 2.3-53.1 or later. If it is not offered yet (Kali), remove it with `apt purge anacron` |
 | Fixed now, affected earlier     | Look at who and what could run code on the machine while it was exposed |
 
 `zgrep -h ' anacron:' /var/log/dpkg.log*` shows earlier versions, as far back as
@@ -103,9 +103,13 @@ Checked 2026-12-24.
 | Debian 11, 12, 13           | 2.3-30, -36, -43 | Not affected                                  | [Debian archive][madison]    |
 | Debian testing (forky)      | 2.3-53           | Affected, migration of the fix is forced      | [Package tracker][pts]       |
 | Debian unstable (sid)       | 2.3-53.1         | Fixed                                         | [Package tracker][pts]       |
-| Kali                        | 2.3-53.1         | Fixed; 2.3-53 was in the same pool            | [Kali pool][kali]            |
+| Kali (kali-rolling)         | 2.3-53           | **Affected**, the fix is not in the index yet | [Index][kaliindex], [pool][kali] |
 | Ubuntu 26.04 LTS and older  | Up to 2.3-45     | Not affected                                  | [Ubuntu archive][ubuntu]     |
 | Ubuntu 26.10, 27.04 (devel) | 2.3-50ubuntu1    | In the affected range, no fixed version found | [Ubuntu archive][ubuntu]     |
+
+Kali has 2.3-53.1 in its package pool, but on 2026-12-24 (index dated 18:44 UTC)
+`apt` in kali-rolling was still offered 2.3-53. Check what is offered with
+`apt-cache policy anacron`.
 
 The Ubuntu status is based on the version number. I did not inspect Ubuntu's
 source package.
@@ -116,9 +120,27 @@ source package.
 |---------------------------|--------------|---------------------------------------------------------------------|
 | Servers                   | Not affected | Debian 13 on all of them; checked that anacron is not installed     |
 | Container images I build  | Not affected | The Debian-based ones found use Debian 13; none installs anacron    |
-| Kali VM                   | Not verified | Off when this was published, but used during the affected period    |
+| Kali VM                   | Removed      | Used during the affected period; its anacron version was never checked |
 | Other Linux VMs           | Not checked  | Expected to run Debian 13 or Ubuntu 24.04, which are not affected   |
 | Third-party images in use | Not checked  |                                                                     |
+
+### New Kali VMs
+
+My Kali VMs are built with [packer-kali][packer]. I checked on 2026-12-24
+whether a new build would get the backdoor:
+
+- The build installs from kali-rolling and does a full upgrade, so it would get
+  2.3-53 if anything pulled anacron in.
+- Nothing appears to. I resolved the dependencies and recommendations of the
+  packages in the build, plus the installer's default tasks, against the
+  current amd64 and arm64 package indexes. Anacron was not among them. This is a
+  simulation; I have not made a build to confirm it.
+- The build does not check for anacron. In Kali, `task-desktop`, `chkrootkit`
+  and `unattended-upgrades` are among the packages that depend on or recommend
+  it, so a later change or manual install could bring it in.
+
+Until kali-rolling offers 2.3-53.1, run `dpkg-query -W anacron` in a new VM before
+using it.
 
 The remaining work is in
 [issue #1](https://github.com/reuteras/security/issues/1).
@@ -132,6 +154,11 @@ The remaining work is in
   packages. What the payload does, and whether the backdoor was ever used, is
   not known from these sources.
 
+## Corrections
+
+- 2026-12-24: the first version said that Kali was fixed. That was based on the
+  package pool. The index that `apt` uses still had 2.3-53.
+
 ## References
 
 - [Advisory on oss-security][advisory]
@@ -144,6 +171,9 @@ The remaining work is in
 - [Versions in the Debian archive][madison]
 - [Old Debian versions on snapshot.debian.org][snapshot]
 - [Kali package pool][kali]
+- [Kali package index (arm64)][kaliindex]
+- [Kali package tracker][kalipts]
+- [packer-kali][packer], the build for my Kali VMs
 - [Versions in the Ubuntu archive][ubuntu]
 - [anacron on Launchpad][launchpad]
 - [Discussion on Hacker News][hn]
@@ -154,8 +184,11 @@ The remaining work is in
 [commit]: https://salsa.debian.org/debian/anacron/-/commit/2ae4c0027845700e4ac8a9031c1804a0b318c8eb
 [hn]: https://news.ycombinator.com/item?id=51041924
 [kali]: https://http.kali.org/kali/pool/main/a/anacron/
+[kaliindex]: https://http.kali.org/kali/dists/kali-rolling/main/binary-arm64/Packages.gz
+[kalipts]: https://pkg.kali.org/pkg/anacron
 [launchpad]: https://launchpad.net/ubuntu/+source/anacron
 [madison]: https://api.ftp-master.debian.org/madison?package=anacron&f=text
+[packer]: https://github.com/reuteras/packer/tree/main/packer-kali
 [pts]: https://tracker.debian.org/pkg/anacron
 [revert]: https://salsa.debian.org/debian/anacron/-/commit/1a02eb9a1b1adfa23c789dfcfadab5324d498ad7
 [sectracker]: https://security-tracker.debian.org/tracker/source-package/anacron
