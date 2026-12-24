@@ -1,0 +1,163 @@
+# Backdoor in Debian's anacron package
+
+| Field             | Value                                                                                      |
+|-------------------|--------------------------------------------------------------------------------------------|
+| Source            | [oss-security, 2026-12-24][advisory], by Charlie Schaezlein on behalf of Google Security   |
+| Report written    | 2026-12-24                                                                                 |
+| CVE               | None found on 2026-12-24 ([Debian security tracker][sectracker])                           |
+| Affected versions | Debian `anacron` 2.3-46 to 2.3-53, and distributions that ship them                        |
+| Fixed version     | 2.3-53.1 ([changelog][changelog])                                                          |
+| Impact            | Local privilege escalation to root                                                         |
+| My systems        | Servers not affected, one VM not yet verified                                              |
+| Tracking          | [Issue #1](https://github.com/reuteras/security/issues/1)                                  |
+
+## Summary
+
+Debian's `anacron` package contained a backdoor from 2.3-46 (December 2025) to
+2.3-53. It runs one specific 4096-byte payload as root. The payload itself is
+unknown; only its SHA-256 hash is in the code. An attacker must already be able
+to run code on the machine, so this is not remote access by itself.
+
+Debian's security team reverted the commit in 2.3-53.1 on 2026-12-24.
+
+## What to do
+
+Check the installed version:
+
+```sh
+dpkg-query -W anacron
+```
+
+| Result                          | Action                                                                  |
+|---------------------------------|-------------------------------------------------------------------------|
+| Not installed, or before 2.3-46 | Nothing                                                                 |
+| 2.3-46 to 2.3-53                | Upgrade to 2.3-53.1 or later, or remove it with `apt purge anacron`     |
+| Fixed now, affected earlier     | Look at who and what could run code on the machine while it was exposed |
+
+`zgrep -h ' anacron:' /var/log/dpkg.log*` shows earlier versions, as far back as
+the logs are kept. If untrusted code ran on an affected machine, rebuild it. The
+backdoor hides its activity, so clean logs or an empty `/tmp` prove nothing.
+
+## Timeline
+
+| Date       | Event                                                                              | Source                      |
+|------------|------------------------------------------------------------------------------------|-----------------------------|
+| 2025-11-18 | Bug 1120956 asks for support for checking scripts                                  | [Debian bug][bug]           |
+| 2025-11-21 | The reporter offers to write the patch                                             | [Debian bug][bug]           |
+| 2025-12-15 | Author date of the commit with the backdoor                                        | [Commit][commit]            |
+| 2025-12-18 | 2.3-46, the first affected version, is uploaded to unstable                        | [Changelog][changelog]      |
+| 2026-11-26 | 2.3-53, the last affected version, is uploaded to unstable                         | [Changelog][changelog]      |
+| 2026-11-29 | 2.3-53 migrates to testing                                                         | [Package tracker][pts]      |
+| 2026-12-23 | Google reports the backdoor to Debian                                              | [Advisory][advisory]        |
+| 2026-12-24 | The commit is reverted and 2.3-53.1 is uploaded; the advisory is on oss-security   | [Revert][revert], [advisory] |
+
+## How it works
+
+The [commit][commit] adds a real feature: anacron can check the hash of a script
+before running it. The backdoor is spread over that code.
+
+1. **Hidden hash.** An error message in `readtab.c` contains what looks like
+   example output for `/usr/sbin/anacron`. It is the Base64 encoding of a file
+   size, a SHA-256 hash and a path. The hash is the one of the payload.
+2. **Predictable file name.** At startup, anacron builds a name of the form
+   `/tmp/anacron-XXXXXXX`. The suffix comes from `random()`, seeded with the
+   start time in seconds, so another process can compute it in advance.
+3. **Hidden job.** If that file exists and is exactly 4096 bytes,
+   `env_hash_line` decodes the hash from the error message and stores a job in
+   `sen_job_rec`, the marker for the end of the job list.
+4. **Lock and hash check.** `message_id_header` in `runjob.c` goes on only if
+   another process holds a lock on the file, and the SHA-256 of the content
+   matches.
+5. **Execution.** The content of the file becomes the job's command, and
+   `run_job` runs it as root.
+
+Two things keep it quiet:
+
+- The loops in `main.c` that print the jobs stop at `sen_job_rec`, so the extra
+  job is never listed.
+- The log level is lowered to critical and above while the backdoor does its
+  checks (`xinit` in `global.h`). The advisory does not mention this; it is my
+  reading of the commit.
+
+The advisory has a proof of concept that replaces the hash with one for a
+harmless command.
+
+## Indicators
+
+| Type            | Value                                                                          |
+|-----------------|--------------------------------------------------------------------------------|
+| Payload SHA-256 | `d7f2db3b224f3a5fe4365534d3c64bbf893f5329beabd698d3c65fb93964d01d`             |
+| Payload size    | 4096 bytes                                                                     |
+| Payload path    | `/tmp/anacron-` followed by seven letters or digits                            |
+| String in code  | `AAAAAAABKCDX8ts7Ik86X-Q2VTTTxku_iT9TKb6r1pjTxl-5OWTQHS91c3Ivc2Jpbi9hbmFjcm9u` |
+
+Anacron also uses `/tmp/anacron-` names for its normal temporary files, so the
+name alone is not a sign of an attack.
+
+## Distribution status
+
+Checked 2026-12-24.
+
+| Distribution                | Version          | Status                                        | Source                       |
+|-----------------------------|------------------|-----------------------------------------------|------------------------------|
+| Debian 11, 12, 13           | 2.3-30, -36, -43 | Not affected                                  | [Debian archive][madison]    |
+| Debian testing (forky)      | 2.3-53           | Affected, migration of the fix is forced      | [Package tracker][pts]       |
+| Debian unstable (sid)       | 2.3-53.1         | Fixed                                         | [Package tracker][pts]       |
+| Kali                        | 2.3-53.1         | Fixed; 2.3-53 was in the same pool            | [Kali pool][kali]            |
+| Ubuntu 26.04 LTS and older  | Up to 2.3-45     | Not affected                                  | [Ubuntu archive][ubuntu]     |
+| Ubuntu 26.10, 27.04 (devel) | 2.3-50ubuntu1    | In the affected range, no fixed version found | [Ubuntu archive][ubuntu]     |
+
+The Ubuntu status is based on the version number. I did not inspect Ubuntu's
+source package.
+
+## My systems
+
+| System                    | Result       | Basis                                                               |
+|---------------------------|--------------|---------------------------------------------------------------------|
+| Servers                   | Not affected | Debian 13 on all of them; checked that anacron is not installed     |
+| Container images I build  | Not affected | The Debian-based ones found use Debian 13; none installs anacron    |
+| Kali VM                   | Not verified | Off when this was published, but used during the affected period    |
+| Other Linux VMs           | Not checked  | Expected to run Debian 13 or Ubuntu 24.04, which are not affected   |
+| Third-party images in use | Not checked  |                                                                     |
+
+The remaining work is in
+[issue #1](https://github.com/reuteras/security/issues/1).
+
+## What I verified
+
+- **Checked myself:** the hash check, the hidden job, the file name, the lock
+  and the logging changes in the commit. The string in the error message decodes
+  to the hash in the advisory. Versions in the archives listed above.
+- **Not checked:** I did not run the proof of concept or examine the binary
+  packages. What the payload does, and whether the backdoor was ever used, is
+  not known from these sources.
+
+## References
+
+- [Advisory on oss-security][advisory]
+- [Debian bug 1120956][bug], the feature request
+- [Commit with the backdoor][commit]
+- [Commit that reverts it][revert]
+- [Debian changelog for anacron][changelog]
+- [Debian package tracker][pts]
+- [Debian security tracker][sectracker]
+- [Versions in the Debian archive][madison]
+- [Old Debian versions on snapshot.debian.org][snapshot]
+- [Kali package pool][kali]
+- [Versions in the Ubuntu archive][ubuntu]
+- [anacron on Launchpad][launchpad]
+- [Discussion on Hacker News][hn]
+
+[advisory]: https://www.openwall.com/lists/oss-security/2026/12/24/12
+[bug]: https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1120956
+[changelog]: https://salsa.debian.org/debian/anacron/-/blob/master/debian/changelog
+[commit]: https://salsa.debian.org/debian/anacron/-/commit/2ae4c0027845700e4ac8a9031c1804a0b318c8eb
+[hn]: https://news.ycombinator.com/item?id=51041924
+[kali]: https://http.kali.org/kali/pool/main/a/anacron/
+[launchpad]: https://launchpad.net/ubuntu/+source/anacron
+[madison]: https://api.ftp-master.debian.org/madison?package=anacron&f=text
+[pts]: https://tracker.debian.org/pkg/anacron
+[revert]: https://salsa.debian.org/debian/anacron/-/commit/1a02eb9a1b1adfa23c789dfcfadab5324d498ad7
+[sectracker]: https://security-tracker.debian.org/tracker/source-package/anacron
+[snapshot]: https://snapshot.debian.org/package/anacron/
+[ubuntu]: https://people.canonical.com/~ubuntu-archive/madison.cgi?package=anacron&text=on

@@ -1,0 +1,18 @@
+# security
+
+Public reports on vulnerabilities and supply chain incidents: what happened, how
+it works, which versions are affected, and whether my own systems are.
+
+- Reports are in `reports/<year>/<name or CVE>.md`. The file is named after the
+  CVE when there is one, otherwise it has a short name.
+- Every report links its sources, and says what I checked myself and what I
+  did not.
+- Each report has an issue that tracks the remaining work. It is closed when
+  every system is cleared or fixed.
+- Host names, addresses and other details of my systems are left out.
+
+## Reports
+
+| Date       | Report                                               | My systems                                    | Issue             |
+|------------|------------------------------------------------------|-----------------------------------------------|-------------------|
+| 2026-12-24 | [anacron backdoor](reports/2026/anacron-backdoor.md) | Servers not affected, one VM not yet verified | [#1](https://github.com/reuteras/security/issues/1) |
