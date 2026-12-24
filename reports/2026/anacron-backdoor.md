@@ -57,19 +57,19 @@ The [commit][commit] adds a real feature: anacron can check the hash of a script
 before running it. The backdoor is spread over that code.
 
 1. **Hidden hash.** An error message in `readtab.c` contains what looks like
-   example output for `/usr/sbin/anacron`. It is the Base64 encoding of a file
-   size, a SHA-256 hash and a path. The hash is the one of the payload.
+    example output for `/usr/sbin/anacron`. It is the Base64 encoding of a file
+    size, a SHA-256 hash and a path. The hash is the one of the payload.
 2. **Predictable file name.** At startup, anacron builds a name of the form
-   `/tmp/anacron-XXXXXXX`. The suffix comes from `random()`, seeded with the
-   start time in seconds, so another process can compute it in advance.
+    `/tmp/anacron-XXXXXXX`. The suffix comes from `random()`, seeded with the
+    start time in seconds, so another process can compute it in advance.
 3. **Hidden job.** If that file exists and is exactly 4096 bytes,
-   `env_hash_line` decodes the hash from the error message and stores a job in
-   `sen_job_rec`, the marker for the end of the job list.
+    `env_hash_line` decodes the hash from the error message and stores a job in
+    `sen_job_rec`, the marker for the end of the job list.
 4. **Lock and hash check.** `message_id_header` in `runjob.c` goes on only if
-   another process holds a lock on the file, and the SHA-256 of the content
-   matches.
+    another process holds a lock on the file, and the SHA-256 of the content
+    matches.
 5. **Execution.** The content of the file becomes the job's command, and
-   `run_job` runs it as root.
+    `run_job` runs it as root.
 
 Two things keep it quiet:
 
