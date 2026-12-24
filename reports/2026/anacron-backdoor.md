@@ -8,7 +8,7 @@
 | Affected versions | Debian `anacron` 2.3-46 to 2.3-53, and distributions that ship them                        |
 | Fixed version     | 2.3-53.1 ([changelog][changelog])                                                          |
 | Impact            | Local privilege escalation to root                                                         |
-| My systems        | No affected system known, see [My systems](#my-systems)                                    |
+| My systems        | No affected system known, some not checked yet, see [My systems](#my-systems)              |
 | Tracking          | [Issue #1](https://github.com/reuteras/security/issues/1)                                  |
 
 ## Summary
@@ -33,6 +33,13 @@ dpkg-query -W anacron
 | Not installed, or before 2.3-46 | Nothing                                                                 |
 | 2.3-46 to 2.3-53                | Upgrade to 2.3-53.1 or later. If it is not offered yet (Kali), remove it with `apt purge anacron` |
 | Fixed now, affected earlier     | Look at who and what could run code on the machine while it was exposed |
+
+To look for the backdoor in the binary itself (`1` means that it is there, `0`
+that it is not):
+
+```sh
+grep -ac AAAAAAABKCDX8ts7Ik86X /usr/sbin/anacron
+```
 
 `zgrep -h ' anacron:' /var/log/dpkg.log*` shows earlier versions, as far back as
 the logs are kept. If untrusted code ran on an affected machine, rebuild it. The
@@ -121,6 +128,7 @@ source package.
 | Servers                   | Not affected | Debian 13 on all of them; checked that anacron is not installed     |
 | Container images I build  | Not affected | The Debian-based ones found use Debian 13; none installs anacron    |
 | Kali VM                   | Removed      | Used during the affected period; its anacron version was never checked |
+| Kali VM on another client | Not checked  | Tracked in [issue #3](https://github.com/reuteras/security/issues/3) |
 | Other Linux VMs           | Not checked  | Expected to run Debian 13 or Ubuntu 24.04, which are not affected   |
 | Third-party images in use | Not checked  |                                                                     |
 
@@ -135,9 +143,10 @@ whether a new build would get the backdoor:
   packages in the build, plus the installer's default tasks, against the
   current amd64 and arm64 package indexes. Anacron was not among them. This is a
   simulation; I have not made a build to confirm it.
-- The build does not check for anacron. In Kali, `task-desktop`, `chkrootkit`
-  and `unattended-upgrades` are among the packages that depend on or recommend
-  it, so a later change or manual install could bring it in.
+- The build [checks for it][packercheck]: it fails if an affected version is
+  installed. In Kali, `task-desktop`, `chkrootkit` and `unattended-upgrades` are
+  among the packages that depend on or recommend anacron, so a later manual
+  install could still bring it in.
 
 Until kali-rolling offers 2.3-53.1, run `dpkg-query -W anacron` in a new VM before
 using it.
@@ -150,9 +159,11 @@ The remaining work is in
 - **Checked myself:** the hash check, the hidden job, the file name, the lock
   and the logging changes in the commit. The string in the error message decodes
   to the hash in the advisory. Versions in the archives listed above.
-- **Not checked:** I did not run the proof of concept or examine the binary
-  packages. What the payload does, and whether the backdoor was ever used, is
-  not known from these sources.
+- **Checked in the binaries:** Kali's amd64 and arm64 packages. The string from
+  the error message is in 2.3-53 and not in 2.3-53.1.
+- **Not checked:** I did not run the proof of concept, or examine the binary
+  packages of Debian and Ubuntu. What the payload does, and whether the backdoor
+  was ever used, is not known from these sources.
 
 ## Corrections
 
@@ -189,6 +200,7 @@ The remaining work is in
 [launchpad]: https://launchpad.net/ubuntu/+source/anacron
 [madison]: https://api.ftp-master.debian.org/madison?package=anacron&f=text
 [packer]: https://github.com/reuteras/packer/tree/main/packer-kali
+[packercheck]: https://github.com/reuteras/packer/blob/main/packer-kali/scripts/check-anacron.sh
 [pts]: https://tracker.debian.org/pkg/anacron
 [revert]: https://salsa.debian.org/debian/anacron/-/commit/1a02eb9a1b1adfa23c789dfcfadab5324d498ad7
 [sectracker]: https://security-tracker.debian.org/tracker/source-package/anacron
