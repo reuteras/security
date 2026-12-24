@@ -127,10 +127,27 @@ source package.
 |---------------------------|--------------|---------------------------------------------------------------------|
 | Servers                   | Not affected | Debian 13 on all of them; checked that anacron is not installed     |
 | Container images I build  | Not affected | The Debian-based ones found use Debian 13; none installs anacron    |
-| Kali VM                   | Removed      | Used during the affected period; its anacron version was never checked |
+| Kali VM                   | Not affected | Anacron was never installed, see [Kali VM](#kali-vm)                 |
 | Kali VM on another client | Not checked  | Tracked in [issue #3](https://github.com/reuteras/security/issues/3) |
 | Other Linux VMs           | Not checked  | Expected to run Debian 13 or Ubuntu 24.04, which are not affected   |
 | Third-party images in use | Not checked  |                                                                     |
+
+### Kali VM
+
+Checked on 2026-12-24 without starting the VM: its disk was read from the host,
+read-only. The VM was installed on 2026-04-11 and last used on 2026-09-18, all
+within the affected period.
+
+| Check                                                                   | Result                      |
+|-------------------------------------------------------------------------|-----------------------------|
+| Anacron in the package database, or its binary on the disk              | Not found                   |
+| Anacron in the `dpkg` and `apt` logs, complete since the installation   | Never installed             |
+| Messages from anacron in the system journal                             | None                        |
+| Backdoor string, payload hash or `/tmp/anacron-` anywhere on the partition | Not found                |
+
+The last check read the raw root partition, so it includes deleted files that
+have not been overwritten, but not text inside compressed files. The VM's only
+snapshot has the same content.
 
 ### New Kali VMs
 
@@ -142,7 +159,8 @@ whether a new build would get the backdoor:
 - Nothing appears to. I resolved the dependencies and recommendations of the
   packages in the build, plus the installer's default tasks, against the
   current amd64 and arm64 package indexes. Anacron was not among them. This is a
-  simulation; I have not made a build to confirm it.
+  simulation, but the Kali VM above supports it for arm64: 2.3-50 was available
+  to it, and anacron was not installed.
 - The build [checks for it][packercheck]: it fails if an affected version is
   installed. In Kali, `task-desktop`, `chkrootkit` and `unattended-upgrades` are
   among the packages that depend on or recommend anacron, so a later manual
@@ -169,6 +187,8 @@ The remaining work is in
 
 - 2026-12-24: the first version said that Kali was fixed. That was based on the
   package pool. The index that `apt` uses still had 2.3-53.
+- 2026-12-24: an earlier version said that the Kali VM was removed and never
+  checked. It was restored and checked the same day.
 
 ## References
 
