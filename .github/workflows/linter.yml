@@ -1,0 +1,62 @@
+---
+# super-linter (slim) with the repo's own config. Runs only in CI.
+name: Linter
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: super-linter
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # super-linter's summary comment on the PR
+      statuses: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Lint code base
+        uses: super-linter/super-linter/slim@2da136927bd4a73596db63044b504547c62cb854 # v9.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Use the repo's .markdownlint.json so CI enforces the same rules as the pre-commit hooks.
+          LINTER_RULES_PATH: .
+          MARKDOWN_CONFIG_FILE: .markdownlint.json
+          VALIDATE_BIOME_FORMAT: false
+          # The hooks run locally; markdownlint-cli can't install from git
+          # inside super-linter (EALLOWGIT).
+          VALIDATE_PRE_COMMIT: false
+          VALIDATE_JSCPD: false
+          VALIDATE_MARKDOWN_PRETTIER: false
+          VALIDATE_NATURAL_LANGUAGE: false
+          VALIDATE_JSON_PRETTIER: false
+          VALIDATE_YAML_PRETTIER: false
+
+  checks-passed:
+    name: Checks passed
+    if: always()
+    needs: [lint]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check job results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "A job ended with: $result"
+              exit 1
+            fi
+          done
