@@ -1,5 +1,7 @@
 # security-reports
 
+<img src="assets/logo.png" alt="security-reports icon" width="96">
+
 Public reports on vulnerabilities and supply chain incidents: what happened, how
 it works, which versions are affected, and whether my own systems are.
 
