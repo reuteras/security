@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>security-reports</title>
+  <rect width="512" height="512" fill="#0b6e99"/>
+  <path d="M256 72 L408 124 V250 C408 346 344 412 256 446 C168 412 104 346 104 250 V124 Z" fill="#ffffff"/>
+  <g stroke="#0b6e99" stroke-width="26" stroke-linecap="round" fill="none">
+    <path d="M176 184 H336"/>
+    <path d="M176 240 H336"/>
+    <path d="M196 326 L238 366 L320 296"/>
+  </g>
+</svg>
