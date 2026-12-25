@@ -9,7 +9,7 @@
 | Fixed version     | 2.3-53.1 ([changelog][changelog])                                                          |
 | Impact            | Local privilege escalation to root                                                         |
 | My systems        | No affected system known, some not checked yet, see [My systems](#my-systems)              |
-| Tracking          | [Issue #1](https://github.com/reuteras/security/issues/1)                                  |
+| Tracking          | [Issue #1](https://github.com/reuteras/security-reports/issues/1)                                  |
 
 ## Summary
 
@@ -128,7 +128,7 @@ source package.
 | Servers                   | Not affected | Debian 13 on all of them; checked that anacron is not installed     |
 | Container images I build  | Not affected | The Debian-based ones found use Debian 13; none installs anacron    |
 | Kali VM                   | Not affected | Anacron was never installed, see [Kali VM](#kali-vm)                 |
-| Kali VM on another client | Not checked  | Tracked in [issue #3](https://github.com/reuteras/security/issues/3) |
+| Kali VM on another client | Not checked  | Tracked in [issue #3](https://github.com/reuteras/security-reports/issues/3) |
 | Other Linux VMs           | Not checked  | Expected to run Debian 13 or Ubuntu 24.04, which are not affected   |
 | Third-party images in use | Not checked  |                                                                     |
 
@@ -170,7 +170,7 @@ Until kali-rolling offers 2.3-53.1, run `dpkg-query -W anacron` in a new VM befo
 using it.
 
 The remaining work is in
-[issue #1](https://github.com/reuteras/security/issues/1).
+[issue #1](https://github.com/reuteras/security-reports/issues/1).
 
 ## What I verified
 

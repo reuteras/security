@@ -1,4 +1,4 @@
-# security
+# security-reports
 
 Public reports on vulnerabilities and supply chain incidents: what happened, how
 it works, which versions are affected, and whether my own systems are.
@@ -15,7 +15,7 @@ it works, which versions are affected, and whether my own systems are.
 
 | Date       | Report                                               | My systems                                    | Issue             |
 |------------|------------------------------------------------------|-----------------------------------------------|-------------------|
-| 2026-12-24 | [anacron backdoor](reports/2026/anacron-backdoor.md) | No affected system known                      | [#1](https://github.com/reuteras/security/issues/1) |
+| 2026-12-24 | [anacron backdoor](reports/2026/anacron-backdoor.md) | No affected system known                      | [#1](https://github.com/reuteras/security-reports/issues/1) |
 
 ## Development
 
