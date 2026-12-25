@@ -17,7 +17,7 @@ it works, which versions are affected, and whether my own systems are.
 
 | Date       | Report                                               | My systems                                    | Issue             |
 |------------|------------------------------------------------------|-----------------------------------------------|-------------------|
-| 2026-12-24 | [anacron backdoor](reports/2026/anacron-backdoor.md) | No affected system known                      | [#1](https://github.com/reuteras/security-reports/issues/1) |
+| 2026-12-24 | [CVE-2026-159651: anacron backdoor](reports/2026/CVE-2026-159651.md) | No affected system known                      | [#1](https://github.com/reuteras/security-reports/issues/1) |
 
 ## Development
 
