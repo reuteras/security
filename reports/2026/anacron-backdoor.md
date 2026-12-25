@@ -3,7 +3,7 @@
 | Field             | Value                                                                                      |
 |-------------------|--------------------------------------------------------------------------------------------|
 | Source            | [oss-security, 2026-12-24][advisory], by Charlie Schaezlein on behalf of Google Security   |
-| Report written    | 2026-12-24, corrected the same day (see [Corrections](#corrections))                       |
+| Report written    | 2026-12-24, last updated 2026-12-25 (see [Corrections](#corrections))                      |
 | CVE               | None found on 2026-12-24 ([Debian security tracker][sectracker])                           |
 | Affected versions | Debian `anacron` 2.3-46 to 2.3-53, and distributions that ship them                        |
 | Fixed version     | 2.3-53.1 ([changelog][changelog])                                                          |
@@ -57,6 +57,8 @@ backdoor hides its activity, so clean logs or an empty `/tmp` prove nothing.
 | 2026-11-29 | 2.3-53 migrates to testing                                                         | [Package tracker][pts]      |
 | 2026-12-23 | Google reports the backdoor to Debian                                              | [Advisory][advisory]        |
 | 2026-12-24 | The commit is reverted and 2.3-53.1 is uploaded; the advisory is on oss-security   | [Revert][revert], [advisory] |
+| 2026-12-24 | Ubuntu bug 2194102 is opened for 26.10 and 27.04                                   | [Ubuntu bug][ubuntubug]     |
+| 2026-12-25 | 2.3-53.1 is in Debian testing; Ubuntu uploads a fix for 27.04                      | [Debian archive][madison], [Launchpad][launchpad] |
 
 ## How it works
 
@@ -96,30 +98,67 @@ harmless command.
 | Payload SHA-256 | `d7f2db3b224f3a5fe4365534d3c64bbf893f5329beabd698d3c65fb93964d01d`             |
 | Payload size    | 4096 bytes                                                                     |
 | Payload path    | `/tmp/anacron-` followed by seven letters or digits                            |
+| After use       | The file is larger than 4096 bytes and contains the line below                 |
+| Line after use  | `Message-ID:1_LbOyJPOl_kNlU008ZLv4k_Uym-q9aY08ZfuTlk0B0=`                      |
 | String in code  | `AAAAAAABKCDX8ts7Ik86X-Q2VTTTxku_iT9TKb6r1pjTxl-5OWTQHS91c3Ivc2Jpbi9hbmFjcm9u` |
 
 Anacron also uses `/tmp/anacron-` names for its normal temporary files, so the
 name alone is not a sign of an attack.
 
+A payload file that has been used no longer matches the size and hash. Anacron
+adds mail headers and the `Message-ID` line, which is the payload's hash in Base64,
+to the same file, and output from the payload can overwrite its start. Shmulik
+Cohen [reported this][msg24] after testing the Debian and Ubuntu binaries, and it
+matches the code. To search for both cases:
+
+```sh
+sudo sha256sum /tmp/anacron-*
+sudo grep -laF 'Message-ID:1_LbOyJPOl_kNlU008ZLv4k_Uym-q9aY08ZfuTlk0B0=' /tmp/anacron-*
+```
+
+The attacker owns the file and can delete it, so finding nothing does not rule out
+use.
+
 ## Distribution status
 
-Checked 2026-12-24.
+Checked 2026-12-25.
 
 | Distribution                | Version          | Status                                        | Source                       |
 |-----------------------------|------------------|-----------------------------------------------|------------------------------|
 | Debian 11, 12, 13           | 2.3-30, -36, -43 | Not affected                                  | [Debian archive][madison]    |
-| Debian testing (forky)      | 2.3-53           | Affected, migration of the fix is forced      | [Package tracker][pts]       |
+| Debian testing (forky)      | 2.3-53.1         | Fixed; had 2.3-53 until 2026-12-24            | [Debian archive][madison]    |
 | Debian unstable (sid)       | 2.3-53.1         | Fixed                                         | [Package tracker][pts]       |
 | Kali (kali-rolling)         | 2.3-53           | **Affected**, the fix is not in the index yet | [Index][kaliindex], [pool][kali] |
 | Ubuntu 26.04 LTS and older  | Up to 2.3-45     | Not affected                                  | [Ubuntu archive][ubuntu]     |
-| Ubuntu 26.10, 27.04 (devel) | 2.3-50ubuntu1    | In the affected range, no fixed version found | [Ubuntu archive][ubuntu]     |
+| Ubuntu 26.10                | 2.3-50ubuntu1    | **Affected**, fix in progress. In the desktop image | [Ubuntu bug][ubuntubug] |
+| Ubuntu 27.04 (devel)        | 2.3-50ubuntu1    | **Affected**, 2.3-53.1ubuntu1 is in `-proposed` | [Launchpad][launchpad]     |
+| Raspbian testing            | 2.3-53           | **Affected**                                  | [Raspbian index][raspbian]   |
 
-Kali has 2.3-53.1 in its package pool, but on 2026-12-24 (index dated 18:44 UTC)
+Kali has 2.3-53.1 in its package pool, but on 2026-12-25
 `apt` in kali-rolling was still offered 2.3-53. Check what is offered with
 `apt-cache policy anacron`.
 
-The Ubuntu status is based on the version number. I did not inspect Ubuntu's
-source package.
+Ubuntu confirms in its bug report that 26.10 and 27.04 shipped the backdoor, and that
+26.04 LTS is not affected.
+
+## Follow-up on the mailing list
+
+Read up to 2026-12-25 01:01 UTC.
+
+| From                       | Content                                                                                       |
+|----------------------------|-----------------------------------------------------------------------------------------------|
+| [Salvatore Bonaccorso][msg20] (Debian) | Confirms the revert and the new version. The payload is still not known           |
+| [Christoph Anton Mitterer][msg21] | Asks if it is "merely" privilege escalation, as it needs local access first            |
+| [Michal Zalewski][msg22]   | Agrees on the impact, and asks how such an out-of-place feature was accepted                  |
+| [Steffen Nurpmeso][msg23]  | Asks if anyone has searched a large installation for files that match the hash                |
+| [Shmulik Cohen][msg24]     | The file changes after use, see [Indicators](#indicators). Ubuntu and Raspbian are affected   |
+| [Collin Funk][msg25]       | Asks if Debian has become the home of anacron because the original project is inactive        |
+| [Sebastian Pipping][msg26] | Asks for statements from the patch author and the maintainer                                  |
+| [Dimitri Ledkov][msg27]    | Ubuntu: 26.04 LTS and older not affected, 27.04 uploaded, 26.10 being prepared                |
+
+Nobody in the thread reports a system where the backdoor was used, and nobody has
+identified the payload. There is no statement in it from the patch author or the
+package maintainer.
 
 ## My systems
 
@@ -189,6 +228,8 @@ The remaining work is in
   package pool. The index that `apt` uses still had 2.3-53.
 - 2026-12-24: an earlier version said that the Kali VM was removed and never
   checked. It was restored and checked the same day.
+- 2026-12-25: a payload file that has been used does not keep its size and hash.
+  The indicators now cover that.
 
 ## References
 
@@ -207,6 +248,8 @@ The remaining work is in
 - [packer-kali][packer], the build for my Kali VMs
 - [Versions in the Ubuntu archive][ubuntu]
 - [anacron on Launchpad][launchpad]
+- [Ubuntu bug 2194102][ubuntubug]
+- [Raspbian testing index][raspbian]
 - [Discussion on Hacker News][hn]
 
 [advisory]: https://www.openwall.com/lists/oss-security/2026/12/24/12
@@ -219,10 +262,20 @@ The remaining work is in
 [kalipts]: https://pkg.kali.org/pkg/anacron
 [launchpad]: https://launchpad.net/ubuntu/+source/anacron
 [madison]: https://api.ftp-master.debian.org/madison?package=anacron&f=text
+[msg20]: https://www.openwall.com/lists/oss-security/2026/12/24/20
+[msg21]: https://www.openwall.com/lists/oss-security/2026/12/24/21
+[msg22]: https://www.openwall.com/lists/oss-security/2026/12/24/22
+[msg23]: https://www.openwall.com/lists/oss-security/2026/12/24/23
+[msg24]: https://www.openwall.com/lists/oss-security/2026/12/24/24
+[msg25]: https://www.openwall.com/lists/oss-security/2026/12/24/25
+[msg26]: https://www.openwall.com/lists/oss-security/2026/12/24/26
+[msg27]: https://www.openwall.com/lists/oss-security/2026/12/25/1
 [packer]: https://github.com/reuteras/packer/tree/main/packer-kali
 [packercheck]: https://github.com/reuteras/packer/blob/main/packer-kali/scripts/check-anacron.sh
 [pts]: https://tracker.debian.org/pkg/anacron
+[raspbian]: https://archive.raspbian.org/raspbian/dists/testing/main/binary-armhf/
 [revert]: https://salsa.debian.org/debian/anacron/-/commit/1a02eb9a1b1adfa23c789dfcfadab5324d498ad7
 [sectracker]: https://security-tracker.debian.org/tracker/source-package/anacron
 [snapshot]: https://snapshot.debian.org/package/anacron/
 [ubuntu]: https://people.canonical.com/~ubuntu-archive/madison.cgi?package=anacron&text=on
+[ubuntubug]: https://bugs.launchpad.net/ubuntu/+source/anacron/+bug/2194102
